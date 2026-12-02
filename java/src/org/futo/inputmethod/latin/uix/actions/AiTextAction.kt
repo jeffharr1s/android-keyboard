@@ -3,6 +3,7 @@ package org.futo.inputmethod.latin.uix.actions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,11 +15,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -29,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,7 +51,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.futo.inputmethod.latin.R
 import org.futo.inputmethod.latin.uix.Action
+import org.futo.inputmethod.latin.uix.ActionTextEditor
 import org.futo.inputmethod.latin.uix.ActionWindow
+import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
 import org.futo.inputmethod.latin.uix.CloseResult
 import org.futo.inputmethod.latin.uix.KeyboardManagerForAction
 import org.futo.inputmethod.latin.uix.SettingsKey
@@ -72,12 +80,46 @@ val AiTextEnabled = SettingsKey(booleanPreferencesKey("ai_text_enabled"), false)
 val AiTextProvider = SettingsKey(stringPreferencesKey("ai_text_provider"), AiTextClient.PROVIDER_ANTHROPIC)
 val AiTextApiKey = SettingsKey(stringPreferencesKey("ai_text_api_key"), "")
 val AiTextModel = SettingsKey(stringPreferencesKey("ai_text_model"), "")
+val AiTextCustomPrompts = SettingsKey(stringPreferencesKey("ai_text_custom_prompts"), "[]")
 
 data class AiTextPrompt(
     val name: String,
     val instruction: String,
     val replacesSelection: Boolean
 )
+
+fun parseCustomPrompts(json: String): List<AiTextPrompt> = try {
+    val array = JSONArray(json)
+    (0 until array.length()).map {
+        val item = array.getJSONObject(it)
+        AiTextPrompt(
+            name = item.getString("name"),
+            instruction = item.getString("instruction"),
+            replacesSelection = item.optBoolean("replacesSelection", true)
+        )
+    }
+} catch(e: JSONException) {
+    emptyList()
+}
+
+fun List<AiTextPrompt>.toCustomPromptsJson(): String = JSONArray().also { array ->
+    forEach {
+        array.put(JSONObject()
+            .put("name", it.name)
+            .put("instruction", it.instruction)
+            .put("replacesSelection", it.replacesSelection))
+    }
+}.toString()
+
+// TESTSEARCH, NOENCODESEARCH and %s are accepted so Right-Click AI prompts can be pasted in as-is
+private val SelectionPlaceholder = Regex("\\{text\\}|TESTSEARCH|NOENCODESEARCH|%s")
+
+private fun buildUserMessage(instruction: String, selection: String): String =
+    if(SelectionPlaceholder.containsMatchIn(instruction)) {
+        instruction.replace(SelectionPlaceholder) { selection }
+    } else {
+        "$instruction\n\nText:\n$selection"
+    }
 
 private fun rewriteInStyle(style: String) =
     "Rewrite this text in a $style style. Preserve its original meaning, intent, and factual details. Do not answer it or add claims."
@@ -121,7 +163,7 @@ object AiTextClient {
 
     fun run(prompt: AiTextPrompt, selection: String, provider: String, apiKey: String, model: String): String {
         val system = if(prompt.replacesSelection) REPLACE_SYSTEM_PROMPT else VIEW_SYSTEM_PROMPT
-        val user = "${prompt.instruction}\n\nText:\n$selection"
+        val user = buildUserMessage(prompt.instruction, selection)
         return try {
             complete(provider, apiKey, model, system, user)
         } catch(e: IOException) {
@@ -203,6 +245,7 @@ object AiTextClient {
 
 private sealed class AiTextState {
     data object Menu : AiTextState()
+    data object CustomInstruction : AiTextState()
     data class Loading(val prompt: AiTextPrompt) : AiTextState()
     data class Result(
         val prompt: AiTextPrompt,
@@ -260,11 +303,13 @@ private fun AiTextPromptGrid(prompts: List<AiTextPrompt>, onClick: (AiTextPrompt
 private fun AiTextWindowContents(
     manager: KeyboardManagerForAction,
     state: MutableState<AiTextState>,
+    customInstruction: MutableState<String>,
     runPrompt: (AiTextPrompt) -> Unit
 ) {
     val context = LocalContext.current
     val enabled = useDataStoreValue(AiTextEnabled)
     val apiKey = useDataStoreValue(AiTextApiKey)
+    val customPrompts = parseCustomPrompts(useDataStoreValue(AiTextCustomPrompts))
 
     when {
         !enabled -> return AiTextMessage(manager, stringResource(R.string.action_ai_text_disabled), true)
@@ -276,6 +321,22 @@ private fun AiTextWindowContents(
         is AiTextState.Menu -> Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(8.dp)
         ) {
+            Button(
+                onClick = {
+                    state.value = AiTextState.CustomInstruction
+                    manager.forceActionWindowAboveKeyboard(true)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.action_ai_text_custom_instruction))
+            }
+            Spacer(Modifier.height(8.dp))
+            if(customPrompts.isNotEmpty()) {
+                Text(stringResource(R.string.action_ai_text_my_prompts_section))
+                Spacer(Modifier.height(4.dp))
+                AiTextPromptGrid(customPrompts, runPrompt)
+                Spacer(Modifier.height(8.dp))
+            }
             Text(stringResource(R.string.action_ai_text_rewrite_section))
             Spacer(Modifier.height(4.dp))
             AiTextPromptGrid(AiTextPrompts.filter { it.replacesSelection }, runPrompt)
@@ -283,6 +344,45 @@ private fun AiTextWindowContents(
             Text(stringResource(R.string.action_ai_text_view_section))
             Spacer(Modifier.height(4.dp))
             AiTextPromptGrid(AiTextPrompts.filter { !it.replacesSelection }, runPrompt)
+        }
+
+        is AiTextState.CustomInstruction -> Column(Modifier.fillMaxSize().padding(8.dp)) {
+            Text(stringResource(R.string.action_ai_text_custom_instruction_hint))
+            Spacer(Modifier.height(4.dp))
+            Surface(
+                color = LocalKeyboardScheme.current.surface,
+                border = BorderStroke(1.dp, SolidColor(LocalKeyboardScheme.current.outline)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth().weight(1.0f)
+            ) {
+                Box(Modifier.padding(8.dp)) {
+                    ActionTextEditor(customInstruction, multiline = true, autocorrect = true, autofocus = true)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val instruction = customInstruction.value.trim()
+            val customName = stringResource(R.string.action_ai_text_custom_name)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = {
+                    state.value = AiTextState.Menu
+                    manager.forceActionWindowAboveKeyboard(false)
+                }) {
+                    Text(stringResource(R.string.action_ai_text_back))
+                }
+                Spacer(Modifier.weight(1.0f))
+                OutlinedButton(
+                    enabled = instruction.isNotEmpty(),
+                    onClick = { runPrompt(AiTextPrompt(customName, instruction, replacesSelection = false)) }
+                ) {
+                    Text(stringResource(R.string.action_ai_text_custom_ask))
+                }
+                Button(
+                    enabled = instruction.isNotEmpty(),
+                    onClick = { runPrompt(AiTextPrompt(customName, instruction, replacesSelection = true)) }
+                ) {
+                    Text(stringResource(R.string.action_ai_text_custom_rewrite))
+                }
+            }
         }
 
         is AiTextState.Loading -> Column(
@@ -349,6 +449,7 @@ val AiTextAction = Action(
     simplePressImpl = null,
     windowImpl = { manager, _ ->
         val state = mutableStateOf<AiTextState>(AiTextState.Menu)
+        val customInstruction = mutableStateOf("")
         var job: Job? = null
 
         object : ActionWindow() {
@@ -358,7 +459,8 @@ val AiTextAction = Action(
             @Composable
             override fun WindowContents(keyboardShown: Boolean) {
                 val selectTextFirst = stringResource(R.string.action_ai_text_select_text)
-                AiTextWindowContents(manager, state) { prompt ->
+                AiTextWindowContents(manager, state, customInstruction) { prompt ->
+                    manager.forceActionWindowAboveKeyboard(false)
                     val selection = manager.getSelectedText()?.toString().orEmpty()
                     if(selection.isBlank()) {
                         state.value = AiTextState.Error(selectTextFirst)
@@ -392,6 +494,11 @@ val AiTextAction = Action(
             }
 
             override fun close(): CloseResult {
+                if(state.value == AiTextState.CustomInstruction) {
+                    state.value = AiTextState.Menu
+                    manager.forceActionWindowAboveKeyboard(false)
+                    return CloseResult.PreventClosing
+                }
                 job?.cancel()
                 return CloseResult.Default
             }
@@ -445,9 +552,100 @@ val AiTextAction = Action(
                     )
                 }
             ),
+            UserSetting(
+                name = R.string.action_ai_text_settings_custom_prompts,
+                visibilityCheck = { useDataStoreValue(AiTextEnabled) },
+                component = { AiTextCustomPromptsEditor() }
+            ),
         )
     )
 )
+
+@Composable
+private fun AiTextCustomPromptsEditor() {
+    val stored = useDataStore(AiTextCustomPrompts, blocking = true)
+    val prompts = parseCustomPrompts(stored.value)
+
+    val name = remember { mutableStateOf("") }
+    val instruction = remember { mutableStateOf("") }
+    val replacesSelection = remember { mutableStateOf(true) }
+
+    ScreenTitle(stringResource(R.string.action_ai_text_settings_custom_prompts))
+
+    prompts.forEachIndexed { index, prompt ->
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp, 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1.0f)) {
+                Text(prompt.name, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    prompt.instruction,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    stringResource(
+                        if(prompt.replacesSelection) R.string.action_ai_text_settings_custom_prompts_kind_rewrite
+                        else R.string.action_ai_text_settings_custom_prompts_kind_ask
+                    ),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+            TextButton(onClick = {
+                stored.setValue(prompts.filterIndexed { i, _ -> i != index }.toCustomPromptsJson())
+            }) {
+                Text(stringResource(R.string.action_ai_text_settings_custom_prompts_delete))
+            }
+        }
+    }
+
+    TextField(
+        value = name.value,
+        onValueChange = { name.value = it },
+        label = { Text(stringResource(R.string.action_ai_text_settings_custom_prompts_name)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(8.dp, 4.dp)
+    )
+    TextField(
+        value = instruction.value,
+        onValueChange = { instruction.value = it },
+        label = { Text(stringResource(R.string.action_ai_text_settings_custom_prompts_instruction)) },
+        minLines = 2,
+        modifier = Modifier.fillMaxWidth().padding(8.dp, 4.dp)
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp, 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            stringResource(R.string.action_ai_text_settings_custom_prompts_replaces),
+            modifier = Modifier.weight(1.0f)
+        )
+        Switch(checked = replacesSelection.value, onCheckedChange = { replacesSelection.value = it })
+    }
+    Text(
+        stringResource(R.string.action_ai_text_settings_custom_prompts_hint),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(16.dp, 4.dp)
+    )
+    Button(
+        enabled = name.value.isNotBlank() && instruction.value.isNotBlank(),
+        onClick = {
+            stored.setValue((prompts + AiTextPrompt(
+                name = name.value.trim(),
+                instruction = instruction.value.trim(),
+                replacesSelection = replacesSelection.value
+            )).toCustomPromptsJson())
+            name.value = ""
+            instruction.value = ""
+        },
+        modifier = Modifier.fillMaxWidth().padding(16.dp, 4.dp)
+    ) {
+        Text(stringResource(R.string.action_ai_text_settings_custom_prompts_add))
+    }
+}
 
 @Composable
 private fun AiTextSettingField(title: String, placeholder: String, setting: SettingsKey<String>, isSecret: Boolean) {

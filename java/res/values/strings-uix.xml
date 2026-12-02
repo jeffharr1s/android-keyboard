@@ -137,6 +137,21 @@
     <string name="action_ai_text_copy">Copy</string>
     <string name="action_ai_text_back">Back</string>
     <string name="action_ai_text_copied">Copied</string>
+    <string name="action_ai_text_custom_instruction">Type your own instruction…</string>
+    <string name="action_ai_text_custom_instruction_hint">What should the AI do with the selected text?</string>
+    <string name="action_ai_text_custom_name">Custom</string>
+    <string name="action_ai_text_custom_ask">Ask</string>
+    <string name="action_ai_text_custom_rewrite">Rewrite</string>
+    <string name="action_ai_text_my_prompts_section">My prompts</string>
+    <string name="action_ai_text_settings_custom_prompts">My prompts</string>
+    <string name="action_ai_text_settings_custom_prompts_name">Name</string>
+    <string name="action_ai_text_settings_custom_prompts_instruction">Instruction</string>
+    <string name="action_ai_text_settings_custom_prompts_replaces">Replace the selection with the result</string>
+    <string name="action_ai_text_settings_custom_prompts_hint">The selected text is added after your instruction. To put it somewhere specific, write {text}. Prompts copied from Right-Click AI that use TESTSEARCH also work.</string>
+    <string name="action_ai_text_settings_custom_prompts_add">Add prompt</string>
+    <string name="action_ai_text_settings_custom_prompts_delete">Delete</string>
+    <string name="action_ai_text_settings_custom_prompts_kind_rewrite">Rewrites the selection</string>
+    <string name="action_ai_text_settings_custom_prompts_kind_ask">Shows an answer</string>
     <string name="action_ai_text_selection_changed">The selection changed, so it wasn\'t replaced. Reselect the text or copy the result.</string>
 
     <!-- For Font Typer action -->
