@@ -153,6 +153,7 @@ import org.futo.inputmethod.v2keyboard.OneHandedKeyboardSize
 import org.futo.inputmethod.v2keyboard.RegularKeyboardSize
 import org.futo.inputmethod.v2keyboard.SplitKeyboardSize
 import org.futo.inputmethod.v2keyboard.opposite
+import org.futo.inputmethod.latin.utils.InputTypeUtils
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -277,6 +278,20 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
 
     override fun createInputTransaction(): ActionInputTransaction {
         return latinIME.imeManager.createInputTransaction()
+    }
+
+    override fun getSelectedText(): CharSequence? {
+        return latinIME.getBaseInputConnection()?.getSelectedText(0)
+    }
+
+    override fun isPasswordField(): Boolean {
+        val inputType = latinIME.getBaseInputEditorInfo()?.inputType ?: return false
+        return InputTypeUtils.isPasswordInputType(inputType)
+                || InputTypeUtils.isVisiblePasswordInputType(inputType)
+    }
+
+    override fun replaceSelection(text: String) {
+        latinIME.imeManager.createInputTransaction().commit(text)
     }
 
     override fun typeText(v: String) {

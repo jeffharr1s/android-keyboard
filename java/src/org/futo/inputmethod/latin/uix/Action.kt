@@ -58,6 +58,10 @@ interface KeyboardManagerForAction {
 
     fun createInputTransaction(): ActionInputTransaction
 
+    fun getSelectedText(): CharSequence?
+    fun isPasswordField(): Boolean
+    fun replaceSelection(text: String)
+
     fun typeText(v: String)
     fun typeTextSurroundedByWhitespace(v: String)
     fun typeUri(uri: Uri, mimeTypes: List<String>, ignoreConnectionOverride: Boolean = false): Boolean

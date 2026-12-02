@@ -120,6 +120,28 @@
     <!-- This string must be super short (below 10 chars if possible) -->
     <string name="action_keyboard_modes_resizing_apply_new_size">Apply</string>
 
+    <!-- For AI Text action -->
+    <string name="action_ai_text_title">AI Text</string>
+    <string name="action_ai_text_settings_title">AI Text Settings</string>
+    <string name="action_ai_text_settings_enable">Enable AI text tools</string>
+    <string name="action_ai_text_settings_enable_subtitle">When on, text you select is sent to the AI provider below only when you tap an AI Text action. Nothing is sent otherwise.</string>
+    <string name="action_ai_text_settings_provider">AI provider</string>
+    <string name="action_ai_text_settings_api_key">API key</string>
+    <string name="action_ai_text_settings_api_key_hint">Paste your API key</string>
+    <string name="action_ai_text_settings_model">Model (leave blank for the default)</string>
+    <string name="action_ai_text_disabled">AI text tools are off. Turn them on and add an API key in settings.</string>
+    <string name="action_ai_text_no_api_key">Add an API key in settings to use AI text tools.</string>
+    <string name="action_ai_text_open_settings">Open settings</string>
+    <string name="action_ai_text_password_field">AI text tools are not available in password fields.</string>
+    <string name="action_ai_text_select_text">Select some text first, then pick an action.</string>
+    <string name="action_ai_text_rewrite_section">Rewrite selection</string>
+    <string name="action_ai_text_view_section">Ask about selection</string>
+    <string name="action_ai_text_replace">Replace</string>
+    <string name="action_ai_text_copy">Copy</string>
+    <string name="action_ai_text_back">Back</string>
+    <string name="action_ai_text_copied">Copied</string>
+    <string name="action_ai_text_selection_changed">The selection changed, so it wasn\'t replaced. Reselect the text or copy the result.</string>
+
     <!-- For Font Typer action -->
     <string name="action_fonttyper_title">WordStyles</string>
     <!-- This message is shown when we're typing in a text field does not support image insertion ("app" refers to the external app that is providing the text field) -->
