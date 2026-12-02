@@ -291,6 +291,8 @@ class UixActionKeyboardManager(val uixManager: UixManager, val latinIME: LatinIM
     }
 
     override fun replaceSelection(text: String) {
+        // An in-panel text box may still own the input; the replacement must go to the app's field
+        unsetInputConnection()
         latinIME.imeManager.createInputTransaction().commit(text)
     }
 
