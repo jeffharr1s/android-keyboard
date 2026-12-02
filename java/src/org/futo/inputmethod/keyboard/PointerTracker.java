@@ -967,6 +967,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final SettingsValues settingsValues = Settings.getInstance().getCurrent();
 
         if (mIsSlidingCursor && oldKey != null && oldKey.getCode() == Constants.CODE_SPACE) {
+            if (settingsValues.mSpacebarMode == Settings.SPACEBAR_MODE_LONGPRESS_CURSOR_ONLY && !mSpacebarLongPressed) {
+                mLastX = x;
+                mLastY = y;
+                return;
+            }
             int pointerStep = sPointerStep;
             if(settingsValues.mSpacebarMode == Settings.SPACEBAR_MODE_SWIPE_LANGUAGE && !mSpacebarLongPressed) {
                 pointerStep = sPointerHugeStep;
@@ -1197,7 +1202,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int code = key.getCode();
         if (code == Constants.CODE_SPACE || code == Constants.CODE_LANGUAGE_SWITCH) {
             int spacebarMode = Settings.getInstance().getCurrent().mSpacebarMode;
-            if(spacebarMode == Settings.SPACEBAR_MODE_SWIPE_LANGUAGE) {
+            if(spacebarMode == Settings.SPACEBAR_MODE_SWIPE_LANGUAGE
+                    || spacebarMode == Settings.SPACEBAR_MODE_LONGPRESS_CURSOR_ONLY) {
                 mSpacebarLongPressed = true;
                 mStartX = mLastX;
                 mStartY = mLastY;
