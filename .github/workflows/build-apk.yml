@@ -1,0 +1,47 @@
+# Builds an installable APK of my-keyboard (FUTO Keyboard + AI Text) on every push.
+# Download it from the run's "Artifacts" section on the Actions tab.
+name: Build my-keyboard APK
+
+on:
+  push:
+    branches: [my-keyboard]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+          fetch-depth: 0
+
+      - name: Fetch large files in submodules
+        run: git submodule foreach --recursive 'git lfs pull || true'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          export VERSION_CODE="$(git rev-list --count HEAD)"
+          export VERSION_NAME="my-keyboard-$(git rev-parse --short HEAD)"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          ./gradlew assembleUnstableRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.VERSION_NAME }}
+          path: build/outputs/apk/unstable/release/*.apk
+          retention-days: 30
